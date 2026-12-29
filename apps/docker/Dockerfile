@@ -1,4 +1,4 @@
-# docker 客户端 5.0（Playwright 基图 + Node22；源码 esbuild 预编译，运行纯 JS）
+# docker 客户端 5.1（Playwright 基图 + Node22；源码 esbuild 预编译，运行纯 JS）
 FROM mcr.microsoft.com/playwright:v1.47.0-noble
 
 # Node 22（>=22 稳定；同时服务 bundle 后的运行时）
