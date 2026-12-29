@@ -2,8 +2,9 @@
  * Docker 管理端 · design-v3 实现（侧栏导航 SPA）
  * 视图：总览（4卡+心跳安全区+日志）/ 任务 / 日志 / 设置 / 诊断；骨架屏 + toast + 空态引导
  */
-export function buildPage({ authed, configured }: { authed: boolean; configured?: boolean }): string {
+export function buildPage({ authed, configured, version = '5.1' }: { authed: boolean; configured?: boolean; version?: string }): string {
   const isAuthed = authed;
+  const v = String(version).replace(/[^0-9a-zA-Z.\-]/g, '');
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>网易云音乐互助 · Docker 管理端</title>
@@ -83,7 +84,7 @@ ${isAuthed ? `
     <div class="nav" data-v="log">🧾 日志</div>
     <div class="nav" data-v="cfg">⚙ 设置</div>
     <div class="nav" data-v="diag">🩺 诊断</div>
-    <div class="foot"><span id="footver">v5.1</span><br/><span id="footup">—</span><br/><b onclick="doLogout()">退出</b></div>
+    <div class="foot"><span id="footver">v${v}</span><br/><span id="footup">—</span><br/><b onclick="doLogout()">退出</b></div>
   </div>
   <div class="main">
 
@@ -123,8 +124,9 @@ ${isAuthed ? `
         <textarea id="ncookie" placeholder="MUSIC_U=…; __csrf=…; …"></textarea>
         <label>Portal 客户端密钥（mh_ck_ 开头，个人中心获取）</label>
         <input id="nkey" placeholder="mh_ck_xxxxxxxx"/>
+        <div id="cfgState" class="tip"></div>
         <div style="margin-top:14px"><button onclick="saveCfg()">保存并应用</button><button class="btn-ghost" onclick="clearCfg()">清除配置</button></div>
-        <div class="tip">保存后自动重启会话生效；数据持久化于 /data（升级不丢）。忘记密码 ./vps-setup.sh show-password 找回。</div>
+        <div class="tip">已有值不回显（避免明文外泄）：留空表示保持原值，只提交要改的项；保存后浏览器热重载，不重启容器、不掉登录态。数据持久化于 /data（升级不丢）。忘记密码 ./vps-setup.sh show-password 找回。</div>
       </div>
     </div>
 
@@ -144,6 +146,7 @@ ${isAuthed ? `
 <div class="toast" id="toast"><span id="toastT">✓</span>&nbsp;<span id="toastM">完成</span></div>
 <script>
 const $=(id)=>document.getElementById(id);
+const esc=(s)=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(s)=>{const d=Math.floor(s/86400),h=Math.floor(s/3600)%24,m=Math.floor(s%3600/60);return (d?d+'d ':'')+h+'h '+m+'m'};
 function toast(msg,ok=true){$('toast').querySelector('span').textContent=ok?'✓':'!';$('toastM').textContent=msg;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2600)}
 /* 导航 */
@@ -162,7 +165,10 @@ async function poll(manual){
     $('recvBar').style.width=Math.min(100,(d.recvLimit?(d.recv||0)/d.recvLimit:0)*100)+'%';
     $('up').textContent=fmt(d.uptime); $('footup').textContent=fmt(d.uptime);
     $('upInfo').textContent=(d.jobsDone||0)+' 单 · 稳定';
-    $('acct').textContent=(d.acctName||'已配置'); $('acctInfo').textContent=(d.configured?'配置 ✅':'未配置 ⚠️');
+    $('acct').textContent=(d.acctName||d.credentialPreview||'已配置'); $('acctInfo').textContent=(d.configured?'配置 ✅':'未配置 ⚠️');
+    $('cfgState').textContent=d.configured?('已配置：Cookie '+(d.cookiePresent?'已保存':'缺失')+' · 密钥 '+(d.credentialPreview?d.credentialPreview+'…':'缺失')):'尚未配置，请在下方填写 Cookie 与客户端密钥';
+    $('ncookie').placeholder=d.cookiePresent?'已保存（留空保持原值）':'MUSIC_U=…; __csrf=…; …';
+    $('nkey').placeholder=d.credentialPreview?('已保存 '+d.credentialPreview+'…（留空保持原值）'):'mh_ck_xxxxxxxx';
     $('jobLbl').textContent=d.job?('《'+d.job.musicName+'》 '+(Math.floor((d.job.playedMs||0)/1000))+'s'):'空闲中';
     $('jobTip').textContent=d.job?('进行中 '+(Math.floor((d.job.playedMs||0)/1000))+'s / '+Math.max(1,Math.floor((d.job.targetMs||0)/1000))+'s'):'挂机后自动领取任务';
     $('jobBar').style.width=d.job?Math.min(100,(d.job.playedMs/Math.max(1,d.job.targetMs))*100)+'%':'0%';
@@ -171,27 +177,38 @@ async function poll(manual){
     const mx=Math.max(20,...pts);
     $('hbLine').setAttribute('points',pts.map((v,i)=>((i/(Math.max(1,pts.length-1)))*520)+','+(56-(v/mx)*42)).join(' '));
     const rows=(d.logs&&d.logs.length)?d.logs:[{level:'info',ts:Date.now(),msg:'等待数据…'}];
-    const html=rows.map(l=>'<span class="'+({warn:'wr',error:'er'}[l.level]||'ok')+'">['+new Date(l.ts).toISOString().slice(11,19)+'] '+l.msg+'</span>').join('<br>');
+    const html=rows.map(l=>'<span class="'+({warn:'wr',error:'er'}[l.level]||'ok')+'">['+new Date(l.ts).toISOString().slice(11,19)+'] '+esc(l.msg)+'</span>').join('<br>');
     $('log').innerHTML=html; $('fullLog').innerHTML=html; $('taskLog').innerHTML=html;
     $('log').scrollTop=$('log').scrollHeight;
     if(manual)toast('已刷新');
   }catch(e){}
 }
-async function saveCfg(){const r=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cookie:$('ncookie').value,key:$('nkey').value})});if((await r.json()).ok){toast('已保存并应用');setTimeout(()=>location.reload(),600)}else toast('保存失败',false)}
-async function clearCfg(){if(!confirm('确认清除配置？'))return;const r=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({clear:true})});if((await r.json()).ok){toast('已清除');setTimeout(()=>location.reload(),600)}}
+async function postCfg(payload){const r=await fetch('/api/config',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json().catch(()=>({ok:false,error:'响应解析失败'}));if(!r.ok||!d.ok){toast(d.error||('保存失败 ('+r.status+')'),false);return null}return d}
+async function saveCfg(){
+  const p={};
+  const c=$('ncookie').value.trim(), k=$('nkey').value.trim();
+  if(c)p.cookie=c; if(k)p.key=k;
+  if(!c&&!k){toast('未填写变更（留空保持原值）',false);return}
+  const d=await postCfg(p); if(!d)return;
+  $('ncookie').value=''; $('nkey').value='';
+  toast('已保存并热应用'); setTimeout(()=>poll(false),800);
+}
+async function clearCfg(){if(!confirm('确认清除配置？'))return;const d=await postCfg({clear:true});if(!d)return;toast('已清除');setTimeout(()=>poll(false),800)}
 async function doLogout(){await fetch('/api/logout',{method:'POST'});location.reload()}
 function copyDiag(){const t=new Date().toISOString();navigator.clipboard.writeText(JSON.stringify({at:t,log:$('fullLog').innerText}));toast('诊断信息已复制')}
 async function diag(){
-  $('dg0').textContent='容器正常'; $('dg1').textContent='浏览器正常';
-  try{const r=await fetch('https://163music.linyu.qzz.io/api/me');$('dg2').textContent='API 可达 ('+r.status+')'}catch(e){$('dg2').textContent='不可达'}
-  $('dg3').textContent='正常（均值 '+($('hbAvg').textContent||'—')+'）'; $('dg4').textContent='/data 已挂载'; toast('诊断完成');
+  try{const r=await fetch('/api/diag');const d=await r.json();
+    $('dg0').textContent=d.container||'未知'; $('dg1').textContent=d.browser||'未知';
+    $('dg2').textContent=d.api||'未知'; $('dg3').textContent=d.heartbeat||'未知'; $('dg4').textContent=d.dataDir||'未知';
+    toast('诊断完成');
+  }catch(e){toast('诊断请求失败',false)}
 }
 poll(); setInterval(()=>poll(false),2000);
 </script>` : `
 <div class="dock" style="max-width:400px;margin:10vh auto">
   <div class="side" style="width:100%;flex-direction:row;padding:12px 16px;border-right:none;border-bottom:1px solid var(--line)">
     <div class="logo" style="padding:0"><span class="logo-ic">♪</span>网易云音乐互助</div>
-    <div class="sp" style="flex:1"></div><span class="tip">v5.1</span>
+    <div class="sp" style="flex:1"></div><span class="tip">v${v}</span>
   </div>
   <div class="main" style="padding:22px">
     <div style="font-weight:700;margin-bottom:12px">🔐 请输入管理密码</div>
@@ -201,7 +218,7 @@ poll(); setInterval(()=>poll(false),2000);
   </div>
 </div>
 <script>
-async function login(){const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:document.getElementById('pw').value})});const d=await r.json();d.ok?location.reload():alert('密码错误')}
+async function login(){const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:document.getElementById('pw').value})});const d=await r.json().catch(()=>({ok:false,error:'响应解析失败'}));d.ok?location.reload():alert(d.error||'密码错误')}
 </script>`}
 </div></body></html>`;
 }
