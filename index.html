@@ -98,7 +98,7 @@
 
     <h3>一键脚本（自动选择镜像通道）</h3>
     <p class="choice-tip">脚本默认先试 GitHub GHCR、失败自动切换 Cloudflare CDN；国内 VPS 可用 <code>IMAGE_SOURCE=cdn</code> 强制走 CDN（免登录，更稳）。</p>
-    <pre><code>curl -fsSL https://raw.githubusercontent.com/y08lin4/163help/main/client-docker/scripts/vps-setup.sh -o vps-setup.sh
+    <pre><code>curl -fsSL https://raw.githubusercontent.com/y08lin4/163help-client/main/client-docker/scripts/vps-setup.sh -o vps-setup.sh
 chmod +x vps-setup.sh
 UI_PASSWORD='你的强密码' ./vps-setup.sh</code></pre>
 
@@ -115,7 +115,7 @@ UI_PASSWORD='你的强密码' ./vps-setup.sh</code></pre>
   -e TZ=Asia/Shanghai \
   -p 13000:3000 \
   -v ./data:/data \
-  ghcr.io/y08lin4/163music-help/docker-client:docker-v5.1</code></pre>
+  ghcr.io/y08lin4/163help-client/docker-client:latest</code></pre>
       <p class="tip">Github Release：<a href="https://github.com/y08lin4/163help/releases/tag/v5.1">v5.1</a></p>
     </div>
 
@@ -132,7 +132,7 @@ docker run -d \
   -e TZ=Asia/Shanghai \
   -p 13000:3000 \
   -v ./data:/data \
-  ghcr.io/y08lin4/163music-help/docker-client:docker-v5.1</code></pre>
+  ghcr.io/y08lin4/163help-client/docker-client:latest</code></pre>
       <div class="install">
         <a class="btn" href="/docker/163music-docker-client-latest.tar.gz">下载镜像包（882MB）</a>
         <code>/docker/163music-docker-client-latest.tar.gz</code>
