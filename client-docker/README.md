@@ -21,9 +21,9 @@ docker run -d \
   --memory 1g \
   -e UI_PASSWORD='你的强密码' \
   -e TZ=Asia/Shanghai \
-  -p 113000:3000 \
+  -p 13000:3000 \
   -v ./data:/data \
-  ghcr.io/y08lin4/163music-help/docker-client:latest
+  ghcr.io/y08lin4/163help-client/docker-client:latest
 ```
 
 参数说明：
@@ -31,7 +31,7 @@ docker run -d \
 | 参数 | 作用 |
 | --- | --- |
 | `-e UI_PASSWORD` | **必填**，Web 管理界面登录密码；不设置容器会拒绝启动 |
-| `-p 113000:3000` | 管理界面端口（宿主 3000 → 容器 3000） |
+| `-p 13000:3000` | 管理界面端口（宿主 13000 → 容器 3000） |
 | `-v ./data:/data` | 数据卷：cookie / store / 会话持久化，升级不丢数据 |
 | `--restart unless-stopped` | 崩溃或重启后自动拉起，实现常驻 |
 | `--memory 1g` | 内存上限 1G，防无头浏览器吃爆内存 |
